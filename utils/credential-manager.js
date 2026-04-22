@@ -1,6 +1,7 @@
 const fs = require('fs').promises;
 const path = require('path');
 const { google } = require('googleapis');
+const axios = require('axios');
 const inquirer = require('inquirer');
 const chalk = require('chalk');
 const { Logger } = require('./logger');
@@ -189,69 +190,179 @@ class CredentialManager {
     console.log(chalk.green('✅ OpenAI credentials configured successfully!'));
   }
 
-  // Google Gemini API Setup
-  async setupGeminiCredentials() {
-    console.log(chalk.cyan('\n💎 Google Gemini API Setup'));
-    console.log(chalk.gray('Get your API key from: https://makersuite.google.com/app/apikey'));
+  // OpenRouter API Setup
+  async setupOpenRouterCredentials() {
+    console.log(chalk.cyan('\n🔄 OpenRouter API Setup'));
+    console.log(chalk.gray('Get your API key from: https://openrouter.ai/keys'));
     
     const answers = await inquirer.prompt([
       {
         type: 'password',
         name: 'apiKey',
-        message: 'Enter your Gemini API Key:',
+        message: 'Enter your OpenRouter API Key:',
         validate: input => input.length > 0 || 'API key is required'
+      },
+      {
+        type: 'list',
+        name: 'model',
+        message: 'Select your preferred model:',
+        choices: [
+          'anthropic/claude-3-haiku',
+          'anthropic/claude-3-sonnet',
+          'meta-llama/llama-3.1-405b-instruct',
+          'openai/gpt-4o-mini',
+          'openai/gpt-4o',
+          'google/gemini-pro-1.5'
+        ],
+        default: 'anthropic/claude-3-haiku'
       }
     ]);
 
-    this.credentials.gemini = {
-      apiKey: answers.apiKey
+    this.credentials.openrouter = {
+      apiKey: answers.apiKey,
+      model: answers.model
     };
 
     await this.saveCredentials();
-    console.log(chalk.green('✅ Gemini credentials configured successfully!'));
+    console.log(chalk.green('✅ OpenRouter credentials configured successfully!'));
   }
 
-  // Azure Speech Services (TTS)
-  async setupAzureSpeechCredentials() {
-    console.log(chalk.cyan('\n🎙️  Azure Speech Services Setup'));
-    console.log(chalk.gray('Create a Speech service in Azure Portal'));
+  // NVIDIA API Setup
+  async setupNvidiaCredentials() {
+    console.log(chalk.cyan('\n🖥️  NVIDIA API Setup'));
+    console.log(chalk.gray('Get your API key from: https://build.nvidia.com/'));
     
     const answers = await inquirer.prompt([
       {
-        type: 'input',
-        name: 'subscriptionKey',
-        message: 'Enter your Azure Speech subscription key:',
-        validate: input => input.length > 0 || 'Subscription key is required'
+        type: 'password',
+        name: 'apiKey',
+        message: 'Enter your NVIDIA API Key:',
+        validate: input => input.length > 0 || 'API key is required'
       },
       {
-        type: 'input',
-        name: 'region',
-        message: 'Enter your Azure region:',
-        default: 'eastus'
+        type: 'list',
+        name: 'model',
+        message: 'Select your preferred model:',
+        choices: [
+          'meta/llama-3.1-405b-instruct',
+          'meta/llama-3.1-70b-instruct',
+          'meta/llama-3.1-8b-instruct',
+          'nvidia/llama-3.1-nemotron-70b-instruct'
+        ],
+        default: 'meta/llama-3.1-405b-instruct'
+      }
+    ]);
+
+    this.credentials.nvidia = {
+      apiKey: answers.apiKey,
+      model: answers.model
+    };
+
+    await this.saveCredentials();
+    console.log(chalk.green('✅ NVIDIA credentials configured successfully!'));
+  }
+
+  // CVoice.ai Setup
+  async setupCVoiceCredentials() {
+    console.log(chalk.cyan('\n🎙️  CVoice.ai Setup'));
+    console.log(chalk.gray('Get your API key from: https://cvoice.ai/'));
+    console.log(chalk.gray('Note: CVoice.ai offers a free tier for basic usage'));
+    
+    const answers = await inquirer.prompt([
+      {
+        type: 'password',
+        name: 'apiKey',
+        message: 'Enter your CVoice.ai API Key:',
+        validate: input => input.length > 0 || 'API key is required'
       },
       {
         type: 'list',
         name: 'voice',
-        message: 'Select preferred voice:',
+        message: 'Select your preferred voice:',
         choices: [
-          'en-US-JennyNeural',
-          'en-US-GuyNeural',
-          'en-US-AriaNeural',
-          'en-US-DavisNeural',
-          'en-US-AmberNeural'
+          'en-US-female-1',
+          'en-US-male-1',
+          'en-GB-female-1',
+          'en-GB-male-1',
+          'es-ES-female-1',
+          'fr-FR-female-1'
         ],
-        default: 'en-US-JennyNeural'
+        default: 'en-US-female-1'
       }
     ]);
 
-    this.credentials.azureSpeech = {
-      subscriptionKey: answers.subscriptionKey,
-      region: answers.region,
+    this.credentials.cvoice = {
+      apiKey: answers.apiKey,
       voice: answers.voice
     };
 
     await this.saveCredentials();
-    console.log(chalk.green('✅ Azure Speech credentials configured successfully!'));
+    console.log(chalk.green('✅ CVoice.ai credentials configured successfully!'));
+  }
+
+  // Pollinations Setup
+  async setupPollinationsConfig() {
+    console.log(chalk.cyan('\n🖼️  Pollinations.ai Setup'));
+    console.log(chalk.gray('Pollinations.ai is free and requires no API key'));
+    
+    const answers = await inquirer.prompt([
+      {
+        type: 'confirm',
+        name: 'enabled',
+        message: 'Enable Pollinations.ai for free image generation?',
+        default: true
+      },
+      {
+        type: 'list',
+        name: 'model',
+        message: 'Select your preferred model:',
+        choices: [
+          'flux',
+          'flux-realism',
+          'any-dark',
+          'sdxl-turbo'
+        ],
+        default: 'flux',
+        when: answers => answers.enabled
+      }
+    ]);
+
+    this.credentials.pollinations = {
+      enabled: answers.enabled,
+      model: answers.model || 'flux'
+    };
+
+    await this.saveCredentials();
+    console.log(chalk.green('✅ Pollinations.ai configured successfully!'));
+  }
+
+  // ElevenLabs TTS Setup
+  async setupElevenLabsCredentials() {
+    console.log(chalk.cyan('\n🎭 ElevenLabs TTS Setup'));
+    console.log(chalk.gray('Get your API key from: https://elevenlabs.io/'));
+    
+    const answers = await inquirer.prompt([
+      {
+        type: 'password',
+        name: 'apiKey',
+        message: 'Enter your ElevenLabs API Key:',
+        validate: input => input.length > 0 || 'API key is required'
+      },
+      {
+        type: 'input',
+        name: 'voiceId',
+        message: 'Enter your preferred voice ID (or leave blank for default):',
+        default: '21m00Tcm4TlvDq8ikWAM' // Rachel voice
+      }
+    ]);
+
+    this.credentials.elevenLabs = {
+      apiKey: answers.apiKey,
+      voiceId: answers.voiceId || '21m00Tcm4TlvDq8ikWAM'
+    };
+
+    await this.saveCredentials();
+    console.log(chalk.green('✅ ElevenLabs credentials configured successfully!'));
   }
 
   // Channel Configuration
@@ -378,7 +489,37 @@ class CredentialManager {
       // Files might not exist yet
     }
 
-    const requiredCredentials = ['youtube', 'openai'];
+    const requiredCredentials = ['youtube'];
+    const optionalCredentials = ['openai', 'openrouter', 'nvidia', 'gemini', 'cvoice', 'azureSpeech', 'elevenLabs', 'pollinations'];
+    
+    let hasLLM = false;
+    let hasTTS = false;
+    let hasImage = false;
+    
+    // Check for at least one LLM provider
+    for (const provider of ['openai', 'openrouter', 'nvidia', 'gemini']) {
+      if (this.credentials[provider]) {
+        hasLLM = true;
+        break;
+      }
+    }
+    
+    // Check for at least one TTS provider
+    for (const provider of ['cvoice', 'azureSpeech', 'elevenLabs', 'openai']) {
+      if (this.credentials[provider]) {
+        hasTTS = true;
+        break;
+      }
+    }
+    
+    // Check for at least one image provider
+    for (const provider of ['openai', 'pollinations']) {
+      if (this.credentials[provider]) {
+        hasImage = true;
+        break;
+      }
+    }
+
     const missing = [];
 
     for (const service of requiredCredentials) {
@@ -388,14 +529,27 @@ class CredentialManager {
     }
 
     if (missing.length > 0) {
-      console.log(chalk.yellow(`\n⚠️  Missing credentials for: ${missing.join(', ')}`));
+      console.log(chalk.yellow(`\n⚠️  Missing required credentials for: ${missing.join(', ')}`));
       return false;
     }
 
-    // Validate YouTube tokens
+    // YouTube tokens validation
     if (!this.tokens.youtube) {
       console.log(chalk.yellow('\n⚠️  YouTube authentication required'));
       return false;
+    }
+
+    // Show warnings for missing optional services
+    if (!hasLLM) {
+      console.log(chalk.yellow('\n⚠️  No LLM provider configured - content generation will be limited'));
+    }
+    
+    if (!hasTTS) {
+      console.log(chalk.yellow('\n⚠️  No TTS provider configured - audio generation will be simulated'));
+    }
+    
+    if (!hasImage) {
+      console.log(chalk.yellow('\n⚠️  No image provider configured - thumbnail generation will be simulated'));
     }
 
     return true;
@@ -407,7 +561,13 @@ class CredentialManager {
     const results = {
       youtube: false,
       openai: false,
-      azureSpeech: false
+      openrouter: false,
+      nvidia: false,
+      gemini: false,
+      cvoice: false,
+      azureSpeech: false,
+      elevenLabs: false,
+      pollinations: false
     };
 
     // Test YouTube API
@@ -442,6 +602,69 @@ class CredentialManager {
       }
     }
 
+    // Test OpenRouter API
+    if (this.credentials.openrouter) {
+      try {
+        const response = await axios.post('https://openrouter.ai/api/v1/auth/key', {}, {
+          headers: { 'Authorization': `Bearer ${this.credentials.openrouter.apiKey}` }
+        });
+        if (response.data) {
+          results.openrouter = true;
+          console.log(chalk.green('✅ OpenRouter API connection successful'));
+        }
+      } catch (error) {
+        console.log(chalk.red('❌ OpenRouter API connection failed'));
+        this.logger.error('OpenRouter API test failed:', error);
+      }
+    }
+
+    // Test NVIDIA API
+    if (this.credentials.nvidia) {
+      try {
+        const response = await axios.get('https://integrate.api.nvidia.com/v1/models', {
+          headers: { 'Authorization': `Bearer ${this.credentials.nvidia.apiKey}` }
+        });
+        if (response.data) {
+          results.nvidia = true;
+          console.log(chalk.green('✅ NVIDIA API connection successful'));
+        }
+      } catch (error) {
+        console.log(chalk.red('❌ NVIDIA API connection failed'));
+        this.logger.error('NVIDIA API test failed:', error);
+      }
+    }
+
+    // Test CVoice API
+    if (this.credentials.cvoice) {
+      try {
+        // CVoice API test - check if API key is valid
+        const response = await axios.get('https://cvoice.ai/api/v1/voices', {
+          headers: { 'Authorization': `Bearer ${this.credentials.cvoice.apiKey}` }
+        });
+        if (response.data) {
+          results.cvoice = true;
+          console.log(chalk.green('✅ CVoice.ai API connection successful'));
+        }
+      } catch (error) {
+        console.log(chalk.red('❌ CVoice.ai API connection failed'));
+        this.logger.error('CVoice API test failed:', error);
+      }
+    }
+
+    // Test Pollinations (no API key needed)
+    if (this.credentials.pollinations && this.credentials.pollinations.enabled) {
+      try {
+        const response = await axios.get('https://pollinations.ai/models');
+        if (response.data) {
+          results.pollinations = true;
+          console.log(chalk.green('✅ Pollinations.ai connection successful'));
+        }
+      } catch (error) {
+        console.log(chalk.red('❌ Pollinations.ai connection failed'));
+        this.logger.error('Pollinations API test failed:', error);
+      }
+    }
+
     return results;
   }
 
@@ -452,8 +675,9 @@ class CredentialManager {
 
     const setupSteps = [
       { name: '🎬 YouTube API', action: () => this.setupYouTubeCredentials() },
-      { name: '🤖 AI Service (OpenAI/Gemini)', action: () => this.setupAIService() },
+      { name: '🤖 AI Service (LLM)', action: () => this.setupAIService() },
       { name: '🎙️  Text-to-Speech Service', action: () => this.setupTTSService() },
+      { name: '🖼️  Image Generation Service', action: () => this.setupImageService() },
       { name: '📺 Channel Configuration', action: () => this.setupChannelConfig() },
       { name: '📝 Content Configuration', action: () => this.setupContentConfig() }
     ];
@@ -478,41 +702,56 @@ class CredentialManager {
         message: 'Select your preferred AI service:',
         choices: [
           { name: 'OpenAI (GPT-4/GPT-3.5)', value: 'openai' },
+          { name: 'OpenRouter (Multiple providers)', value: 'openrouter' },
+          { name: 'NVIDIA AI Models', value: 'nvidia' },
           { name: 'Google Gemini', value: 'gemini' },
-          { name: 'Both (OpenAI primary)', value: 'both' }
+          { name: 'Multiple (with fallback)', value: 'multiple' }
         ]
       }
     ]);
 
-    if (service === 'openai' || service === 'both') {
+    if (service === 'openai' || service === 'multiple') {
       await this.setupOpenAICredentials();
     }
     
-    if (service === 'gemini' || service === 'both') {
+    if (service === 'openrouter' || service === 'multiple') {
+      await this.setupOpenRouterCredentials();
+    }
+    
+    if (service === 'nvidia' || service === 'multiple') {
+      await this.setupNvidiaCredentials();
+    }
+    
+    if (service === 'gemini' || service === 'multiple') {
       await this.setupGeminiCredentials();
     }
   }
 
-  async setupTTSService() {
+  async setupImageService() {
     const { service } = await inquirer.prompt([
       {
         type: 'list',
         name: 'service',
-        message: 'Select your preferred Text-to-Speech service:',
+        message: 'Select your preferred Image Generation service:',
         choices: [
-          { name: 'Azure Speech Services (Recommended)', value: 'azure' },
-          { name: 'Google Cloud TTS', value: 'google' },
-          { name: 'AWS Polly', value: 'aws' },
-          { name: 'Skip TTS Setup', value: 'skip' }
+          { name: 'Pollinations.ai (Free)', value: 'pollinations' },
+          { name: 'OpenAI DALL-E', value: 'openai' },
+          { name: 'Multiple (with fallback)', value: 'multiple' }
         ]
       }
     ]);
 
-    if (service === 'azure') {
-      await this.setupAzureSpeechCredentials();
-    } else if (service !== 'skip') {
-      console.log(chalk.yellow(`\n⚠️  ${service.toUpperCase()} TTS setup not implemented yet.`));
-      console.log(chalk.gray('You can manually configure it later in config/credentials.json'));
+    if (service === 'pollinations' || service === 'multiple') {
+      await this.setupPollinationsConfig();
+    }
+    
+    if (service === 'openai' || service === 'multiple') {
+      // OpenAI DALL-E is configured with the main OpenAI setup
+      if (!this.credentials.openai) {
+        console.log(chalk.yellow('⚠️  OpenAI not configured yet. DALL-E will use your OpenAI API key.'));
+      } else {
+        console.log(chalk.gray('OpenAI DALL-E will use your existing OpenAI API key'));
+      }
     }
   }
 }

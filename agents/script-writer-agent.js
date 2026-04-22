@@ -1,10 +1,12 @@
 const { Logger } = require('../utils/logger');
+const { LLMService } = require('../utils/llm-service');
 
 class ScriptWriterAgent {
   constructor(db, credentials) {
     this.db = db;
     this.credentials = credentials;
     this.logger = new Logger('ScriptWriter');
+    this.llm = new LLMService(credentials);
     this.templates = this.loadTemplates();
   }
 
@@ -90,59 +92,76 @@ class ScriptWriterAgent {
   }
 
   async generateTitle(strategy) {
-    const templates = [
-      `${strategy.angle}`,
-      `${strategy.topic}: The Complete Guide`,
-      `Everything You Need to Know About ${strategy.topic}`,
-      `${strategy.topic} in ${new Date().getFullYear()}: What's Changed?`,
-      `The Truth About ${strategy.topic} (Shocking Results)`,
-      `How to Master ${strategy.topic} in 30 Days`,
-      `${strategy.topic}: Beginner to Expert Guide`
-    ];
+    try {
+      const prompt = `Generate a compelling YouTube video title for a ${strategy.contentType} video about "${strategy.topic}". 
+The title should be engaging, SEO-friendly, and under 60 characters. Make it clickbait-y but not misleading.`;
 
-    // Select based on content type
-    if (strategy.contentType === 'Tutorial') {
-      return `How to ${strategy.topic}: Step-by-Step Guide`;
-    } else if (strategy.contentType === 'List') {
-      return `Top 10 ${strategy.topic} Tips You Need to Know`;
-    } else if (strategy.contentType === 'Review') {
-      return `${strategy.topic} Review: Is It Worth It?`;
+      const title = await this.llm.generateText(prompt, { maxTokens: 50, temperature: 0.8 });
+      return title.trim().replace(/^["']|["']$/g, ''); // Remove quotes if present
+    } catch (error) {
+      this.logger.warn('LLM title generation failed, using fallback');
+      // Fallback to template-based titles
+      const templates = [
+        `${strategy.angle}`,
+        `${strategy.topic}: The Complete Guide`,
+        `Everything You Need to Know About ${strategy.topic}`,
+        `${strategy.topic} in ${new Date().getFullYear()}: What's Changed?`,
+        `The Truth About ${strategy.topic} (Shocking Results)`,
+        `How to Master ${strategy.topic} in 30 Days`,
+        `${strategy.topic}: Beginner to Expert Guide`
+      ];
+
+      return templates[Math.floor(Math.random() * templates.length)];
     }
-
-    return templates[Math.floor(Math.random() * templates.length)];
   }
 
   async generateHook(strategy) {
-    const hooks = [
-      {
-        type: 'question',
-        text: `Have you ever wondered ${this.generateQuestionAbout(strategy.topic)}?`
-      },
-      {
-        type: 'statistic',
-        text: `Did you know that ${this.generateStatistic(strategy.topic)}?`
-      },
-      {
-        type: 'statement',
-        text: `${strategy.topic} is about to change everything, and here's why...`
-      },
-      {
-        type: 'challenge',
-        text: `Most people think they understand ${strategy.topic}, but they're completely wrong.`
-      },
-      {
-        type: 'promise',
-        text: `In the next few minutes, you'll learn exactly how to master ${strategy.topic}.`
-      }
-    ];
+    try {
+      const prompt = `Create an engaging video hook for a ${strategy.contentType} about "${strategy.topic}". 
+The hook should be 10-15 seconds long, grab attention immediately, and make viewers want to watch more.
+Format as JSON with "type" (question/statistic/statement/challenge/promise) and "text" fields.`;
 
-    const selected = hooks[Math.floor(Math.random() * hooks.length)];
-    
-    return {
-      type: selected.type,
-      text: selected.text,
-      duration: '0:00-0:05'
-    };
+      const response = await this.llm.generateText(prompt, { maxTokens: 100, temperature: 0.7 });
+      
+      // Try to parse as JSON
+      try {
+        const parsed = JSON.parse(response);
+        return {
+          type: parsed.type || 'statement',
+          text: parsed.text || response,
+          duration: '0:00-0:05'
+        };
+      } catch {
+        // If not valid JSON, use the raw response
+        return {
+          type: 'statement',
+          text: response.trim(),
+          duration: '0:00-0:05'
+        };
+      }
+    } catch (error) {
+      this.logger.warn('LLM hook generation failed, using fallback');
+      // Fallback to template-based hooks
+      const hooks = [
+        {
+          type: 'question',
+          text: `Have you ever wondered why ${strategy.topic} is becoming so important?`
+        },
+        {
+          type: 'statistic',
+          text: `Did you know that ${strategy.topic} has grown by 300% in the last year alone?`
+        },
+        {
+          type: 'statement',
+          text: `${strategy.topic} is about to change everything, and here's why...`
+        }
+      ];
+
+      return {
+        ...hooks[Math.floor(Math.random() * hooks.length)],
+        duration: '0:00-0:05'
+      };
+    }
   }
 
   generateQuestionAbout(topic) {

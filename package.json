@@ -8,6 +8,7 @@
     "setup": "node setup.js",
     "scheduler": "node schedules/daily-automation.js",
     "test": "node test.js",
+    "test:providers": "node test-providers.js",
     "agent:strategy": "node agents/content-strategy-agent.js",
     "agent:script": "node agents/script-writer-agent.js",
     "agent:thumbnail": "node agents/thumbnail-designer-agent.js",
@@ -38,6 +39,7 @@
     "openai": "^4.20.0",
     "playwright": "^1.54.2",
     "replicate": "^1.0.1",
+    "sharp": "^0.32.6",
     "sqlite3": "^5.1.6",
     "winston": "^3.11.0"
   },

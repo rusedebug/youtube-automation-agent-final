@@ -25,16 +25,45 @@ This system runs 24/7 to:
    - **Cost**: ~$0.10-0.30 per video
    - **Best for**: Professional creators wanting highest quality
 
-2. **Google Gemini (Budget-Friendly)**
+2. **OpenRouter (Multi-Provider)**
+   - Access to 100+ AI models from different providers
+   - Includes Claude, GPT-4, Llama, and more
+   - **Cost**: Variable, often cheaper than direct APIs
+   - **Best for**: Users wanting model variety and cost optimization
+
+3. **NVIDIA AI**
+   - Latest Llama models optimized for performance
+   - Free tier available for basic usage
+   - **Cost**: Low cost with free tier
+   - **Best for**: Cost-conscious creators
+
+4. **Google Gemini (Budget-Friendly)**
    - Free tier: 60 requests/minute
    - Can generate multiple videos daily at no cost
    - **Cost**: FREE for most users
    - **Best for**: Beginners and hobby creators
 
-3. **Custom AI Integration**
-   - Support for Anthropic Claude (if you prefer)
-   - Local models via Ollama
-   - Any OpenAI-compatible API
+5. **CVoice.ai (Free TTS)**
+   - High-quality text-to-speech
+   - Free tier available
+   - Multiple voice options
+   - **Cost**: FREE tier available
+
+6. **Pollinations.ai (Free Images)**
+   - AI image generation
+   - No API key required
+   - Multiple models including Flux
+   - **Cost**: FREE
+
+### 🎯 Free & Budget-Friendly Setup
+
+For the most cost-effective setup, use:
+- **LLM**: NVIDIA AI (free tier) or Gemini (free)
+- **Images**: Pollinations.ai (free)
+- **Audio**: CVoice.ai (free tier)
+- **Video**: Built-in slideshow generator (free)
+
+This gives you a completely free YouTube automation system!
 
 ### 📊 What Each Agent Does
 
@@ -88,9 +117,12 @@ This system runs 24/7 to:
 ### Prerequisites
 - Node.js 18+ ([Download here](https://nodejs.org/))
 - Google Account (for YouTube API)
-- AI Provider Account (choose one):
+- AI Provider Account (choose one or more):
   - OpenAI account ([Sign up](https://platform.openai.com/signup)) OR
+  - OpenRouter account ([Sign up - FREE](https://openrouter.ai/)) OR
+  - NVIDIA AI account ([Sign up - FREE](https://build.nvidia.com/)) OR
   - Google AI Studio account ([Sign up - FREE](https://makersuite.google.com/))
+- For free setup: No additional accounts needed!
 - 10 minutes for initial setup
 
 ### Installation

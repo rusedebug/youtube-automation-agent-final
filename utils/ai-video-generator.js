@@ -16,6 +16,8 @@ class AIVideoGenerator {
     
     // Initialize AI services with graceful fallback
     const openaiKey = credentials.openai?.apiKey || process.env.OPENAI_API_KEY;
+    const openrouterKey = credentials.openrouter?.apiKey || process.env.OPENROUTER_API_KEY;
+    const nvidiaKey = credentials.nvidia?.apiKey || process.env.NVIDIA_API_KEY;
     const replicateKey = credentials.replicate?.apiKey || process.env.REPLICATE_API_KEY;
     
     if (openaiKey) {
@@ -25,6 +27,16 @@ class AIVideoGenerator {
       this.logger.warn('OpenAI API key not found - AI features will be simulated');
     }
     
+    if (openrouterKey) {
+      this.openrouter = { apiKey: openrouterKey, model: credentials.openrouter?.model || 'anthropic/claude-3-haiku' };
+      this.logger.info('OpenRouter service initialized');
+    }
+    
+    if (nvidiaKey) {
+      this.nvidia = { apiKey: nvidiaKey, model: credentials.nvidia?.model || 'meta/llama-3.1-405b-instruct' };
+      this.logger.info('NVIDIA service initialized');
+    }
+    
     if (replicateKey) {
       this.replicate = new Replicate({ auth: replicateKey });
       this.logger.info('Replicate service initialized');
@@ -32,20 +44,32 @@ class AIVideoGenerator {
       this.logger.warn('Replicate API key not found - advanced video generation unavailable');
     }
     
-    // ElevenLabs configuration
+    // TTS Configuration
+    this.cvoiceApiKey = credentials.cvoice?.apiKey || process.env.CVOICE_API_KEY;
+    this.cvoiceVoice = credentials.cvoice?.voice || process.env.CVOICE_VOICE || 'en-US-female-1';
+    
     this.elevenLabsApiKey = credentials.elevenLabs?.apiKey || process.env.ELEVENLABS_API_KEY;
     this.elevenLabsVoiceId = credentials.elevenLabs?.voiceId || process.env.ELEVENLABS_VOICE_ID;
     
     // Azure Speech configuration
     this.azureSpeechKey = credentials.azure?.speechKey || process.env.AZURE_SPEECH_KEY;
     this.azureSpeechRegion = credentials.azure?.speechRegion || process.env.AZURE_SPEECH_REGION;
+    
+    // Image Generation Configuration
+    this.pollinationsEnabled = credentials.pollinations?.enabled || process.env.POLLINATIONS_ENABLED === 'true';
+    this.pollinationsModel = credentials.pollinations?.model || process.env.POLLINATIONS_MODEL || 'flux';
   }
 
   async generateTTSAudio(text, outputPath) {
     this.logger.info('Generating TTS audio...');
     
     try {
-      // Try ElevenLabs first (higher quality)
+      // Try CVoice.ai first (free tier)
+      if (this.cvoiceApiKey) {
+        return await this.generateCVoiceTTS(text, outputPath);
+      }
+      
+      // Fallback to ElevenLabs
       if (this.elevenLabsApiKey && this.elevenLabsVoiceId) {
         return await this.generateElevenLabsTTS(text, outputPath);
       }
@@ -61,6 +85,39 @@ class AIVideoGenerator {
       this.logger.error('TTS generation failed:', error);
       throw error;
     }
+  }
+
+  async generateCVoiceTTS(text, outputPath) {
+    const url = 'https://cvoice.ai/api/v1/tts';
+    
+    const data = {
+      text: text,
+      voice: this.cvoiceVoice,
+      format: 'mp3',
+      speed: 1.0
+    };
+
+    const response = await axios({
+      method: 'POST',
+      url: url,
+      data: data,
+      headers: {
+        'Authorization': `Bearer ${this.cvoiceApiKey}`,
+        'Content-Type': 'application/json'
+      },
+      responseType: 'stream'
+    });
+
+    const writer = require('fs').createWriteStream(outputPath);
+    response.data.pipe(writer);
+
+    return new Promise((resolve, reject) => {
+      writer.on('finish', () => {
+        this.logger.info('CVoice.ai TTS generation complete');
+        resolve(outputPath);
+      });
+      writer.on('error', reject);
+    });
   }
 
   async generateElevenLabsTTS(text, outputPath) {
@@ -120,38 +177,75 @@ class AIVideoGenerator {
     this.logger.info(`Generating ${count} visual assets with style: ${style}`);
     
     try {
-      if (!this.openai) {
-        return await this.simulateVisualAssets(prompt, style, count);
+      // Try Pollinations.ai first (free)
+      if (this.pollinationsEnabled) {
+        return await this.generatePollinationsImages(prompt, style, count);
       }
-
-      const enhancedPrompt = this.enhanceVisualPrompt(prompt, style);
       
-      // Use DALL-E 3 for high-quality images
-      const response = await this.openai.images.generate({
-        model: "dall-e-3",
-        prompt: enhancedPrompt,
-        n: count,
-        size: "1792x1024", // 16:9 aspect ratio for video
-        quality: "hd",
-        style: "natural"
-      });
-
-      const imageUrls = response.data.map(img => img.url);
-      const localPaths = [];
-
-      // Download images locally
-      for (let i = 0; i < imageUrls.length; i++) {
-        const imagePath = path.join(__dirname, '..', 'data', 'assets', `visual_${Date.now()}_${i}.png`);
-        await this.downloadImage(imageUrls[i], imagePath);
-        localPaths.push(imagePath);
+      // Fallback to OpenAI DALL-E
+      if (this.openai) {
+        return await this.generateOpenAIImages(prompt, style, count);
       }
-
-      this.logger.info(`Generated ${localPaths.length} visual assets`);
-      return localPaths;
+      
+      // Final fallback to simulation
+      return await this.simulateVisualAssets(prompt, style, count);
     } catch (error) {
       this.logger.error('Visual asset generation failed:', error);
       return await this.simulateVisualAssets(prompt, style, count);
     }
+  }
+
+  async generatePollinationsImages(prompt, style, count) {
+    const imageUrls = [];
+    
+    for (let i = 0; i < count; i++) {
+      const enhancedPrompt = this.enhanceVisualPrompt(prompt, style);
+      const encodedPrompt = encodeURIComponent(enhancedPrompt);
+      const model = this.pollinationsModel;
+      
+      const url = `https://pollinations.ai/p/${encodedPrompt}?model=${model}&width=1792&height=1024&nologo=true&enhance=true`;
+      
+      imageUrls.push(url);
+    }
+    
+    const localPaths = [];
+    
+    // Download images locally
+    for (let i = 0; i < imageUrls.length; i++) {
+      const imagePath = path.join(__dirname, '..', 'data', 'assets', `visual_${Date.now()}_${i}.png`);
+      await this.downloadImage(imageUrls[i], imagePath);
+      localPaths.push(imagePath);
+    }
+
+    this.logger.info(`Generated ${localPaths.length} visual assets via Pollinations.ai`);
+    return localPaths;
+  }
+
+  async generateOpenAIImages(prompt, style, count) {
+    const enhancedPrompt = this.enhanceVisualPrompt(prompt, style);
+    
+    // Use DALL-E 3 for high-quality images
+    const response = await this.openai.images.generate({
+      model: "dall-e-3",
+      prompt: enhancedPrompt,
+      n: Math.min(count, 1), // DALL-E 3 only generates 1 image per request
+      size: "1792x1024", // 16:9 aspect ratio for video
+      quality: "hd",
+      style: "natural"
+    });
+
+    const imageUrls = response.data.map(img => img.url);
+    const localPaths = [];
+
+    // Download images locally
+    for (let i = 0; i < imageUrls.length; i++) {
+      const imagePath = path.join(__dirname, '..', 'data', 'assets', `visual_${Date.now()}_${i}.png`);
+      await this.downloadImage(imageUrls[i], imagePath);
+      localPaths.push(imagePath);
+    }
+
+    this.logger.info(`Generated ${localPaths.length} visual assets via OpenAI DALL-E`);
+    return localPaths;
   }
 
   enhanceVisualPrompt(prompt, style) {
